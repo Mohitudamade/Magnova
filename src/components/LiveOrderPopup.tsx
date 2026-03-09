@@ -22,11 +22,11 @@ export const LiveOrderPopup = () => {
     };
 
     // Initial delay
-    const initialTimeout = setTimeout(showPopup, 72000);
+    const initialTimeout = setTimeout(showPopup, 8000);
 
     const interval = setInterval(() => {
       showPopup();
-    }, 72000);
+    }, 8000);
 
     return () => {
       clearTimeout(initialTimeout);

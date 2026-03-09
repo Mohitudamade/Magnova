@@ -211,8 +211,8 @@ console.log("CART DATA:", cart);
       product_name: productNames,
       quantity: totalQuantity,
       price: total,
-      photo_url: cart[0]?.images?.[0] ?? cart[0]?.image ?? null,
-image_urls: cart[0]?.images ?? [],
+      photo_url: (cart[0] as any)?.images?.[0] ?? null,
+images_urls: (cart[0] as any)?.images ?? [],
       user_id: user?.id || null
     };
 
@@ -287,11 +287,29 @@ try {
         return;
       }
 
-      // 2. Create order on backend
+      // 2. Create order on backend (include order_details so they are saved to Supabase)
+      const productNames = cart.map(item => `${item.name}${item.customText ? ` - "${item.customText}"` : ''}`).join(', ');
+      const totalQuantity = cart.reduce((sum, item) => sum + item.quantity, 0);
+      const address = formData.deliveryMethod === 'delivery'
+        ? `${formData.address}, ${formData.city} - ${formData.pincode}`
+        : 'Pickup at SGSITS';
+
+      const orderDetails = {
+        customer_name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        address,
+        product_name: productNames,
+        quantity: totalQuantity,
+        price: total,
+        photo_url: (cart[0] as any)?.images?.[0] ?? cart[0]?.image ?? null,
+        user_id: user?.id || null,
+      };
+
       const orderResponse = await fetch('/.netlify/functions/create-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: total }) // Send in INR, server will convert to paise
+        body: JSON.stringify({ amount: total, order_details: orderDetails }),
       });
 
       clearTimeout(timeoutId);
@@ -310,8 +328,8 @@ try {
 
       const rzpOrder = await orderResponse.json();
       
-      if (!rzpOrder.id) {
-        throw new Error("Invalid order received from server");
+      if (!rzpOrder.order_id) {
+        throw new Error("Invalid order received from server: missing order_id");
       }
 
       // 3. Open Razorpay checkout
@@ -326,7 +344,7 @@ try {
         currency: "INR",
         name: "Magnova",
         description: "Magnova Photo Magnet Order",
-        order_id: rzpOrder.id,
+        order_id: rzpOrder.order_id,
         image: "https://lh3.googleusercontent.com/d/1v0p3dUS_5FDcLQgbLbeuNbH79DkoGIEi",
         handler: async function (response: any) {
           console.log("Razorpay payment successful, verifying...");
@@ -334,7 +352,7 @@ try {
           
           try {
             // 4. Verify payment on backend
-            const verifyResponse = await fetch('/api/verify-payment', {
+            const verifyResponse = await fetch('/.netlify/functions/verify-payment', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -360,12 +378,9 @@ try {
             
             if (verifyResult.status === 'success') {
               setPaymentStatus('emailing');
-              const id = await processOrder('ONLINE', {
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature
-              });
-              setOrderId(id);
+              const finalOrderId = response.razorpay_order_id || "ORD-" + Date.now();
+              await sendOrderEmail(finalOrderId, cart);
+              setOrderId(finalOrderId);
               setCheckoutStep('success');
               clearCart();
             } else {
@@ -526,7 +541,7 @@ try {
                           className="flex gap-6 bg-white p-5 rounded-3xl border border-zinc-100 shadow-soft hover:shadow-premium transition-all group relative"
                         >
                           <div className="w-24 h-24 rounded-2xl overflow-hidden bg-zinc-50 flex-shrink-0 border border-zinc-100 shadow-inner">
-                             <img src={item.images && item.images.length > 0 ? item.images[0] : item.image} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" alt={item.name} />
+                            <img src={(item as any).images?.[0] || item.image} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" alt={item.name} />
                           </div>
                           
                           <div className="flex-1 min-w-0 flex flex-col justify-between py-1">

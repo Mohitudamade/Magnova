@@ -371,27 +371,19 @@ clearCart={clearCart}
     <Routes location={location}>
 
 <Route path="/" element={
-<ProtectedRoute>
+<>
 <Hero />
 <ProductShowcase />
 <HowItWorks />
-</ProtectedRoute>
+</>
 } />
 
 <Route path="/register" element={<Register />} />
 <Route path="/login" element={<Login />} />
 
-<Route path="/shop" element={
-<ProtectedRoute>
-<Shop />
-</ProtectedRoute>
-} />
+<Route path="/shop" element={<Shop />} />
 
-<Route path="/gallery" element={
-<ProtectedRoute>
-<Gallery />
-</ProtectedRoute>
-} />
+<Route path="/gallery" element={<Gallery />} />
 
 <Route path="/product/:id" element={
 <ProtectedRoute>
